@@ -33,6 +33,8 @@ G4VPhysicalVolume *MyDetectorConstruction::Construct()
 		mptSiO2->AddProperty("RINDEX", energySiO2, rindexSiO2, 2);
 		//mptSiO2->AddProperty("ABSLENGTH", energySiO2, ABSSiO2, 2);
 		SiO2->SetMaterialPropertiesTable(mptSiO2);
+		
+
 
 	G4cout<< " ### - Define Air" <<G4endl;    
     AirMat = nist->FindOrBuildMaterial("G4_AIR");
@@ -66,15 +68,83 @@ G4VPhysicalVolume *MyDetectorConstruction::Construct()
 		CuMat->SetMaterialPropertiesTable(mptCu);
 	
 	G4cout<< " ### - Define Al" <<G4endl;    
-    AlMat = nist->FindOrBuildMaterial("G4_Al");
+	
+	// Define Al6061-T6 alloy material
+	G4double density_Al6061 = 2.7 * g/cm3; // Approximate density for Al6061-T6
+
+	// Get elemental definitions
+	G4Element* elAl = nist->FindOrBuildElement("Al");
+	G4Element* elMg = nist->FindOrBuildElement("Mg");
+	G4Element* elSi = nist->FindOrBuildElement("Si");
+	G4Element* elFe = nist->FindOrBuildElement("Fe");
+	G4Element* elCu = nist->FindOrBuildElement("Cu");
+	G4Element* elMn = nist->FindOrBuildElement("Mn");
+	G4Element* elCr = nist->FindOrBuildElement("Cr");
+
+	// Create material
+	AlMat = new G4Material("Al6061-T6", density_Al6061, 7);
+	AlMat->AddElement(elAl, 0.979);
+	AlMat->AddElement(elMg, 0.01);
+	AlMat->AddElement(elSi, 0.006);
+	AlMat->AddElement(elFe, 0.0035);
+	AlMat->AddElement(elCu, 0.0028);
+	AlMat->AddElement(elMn, 0.001);
+	AlMat->AddElement(elCr, 0.002);
+	
+	
 		G4MaterialPropertiesTable *mptAl = new G4MaterialPropertiesTable();
-		G4double energyAl[2] = {400*eV, 1000*eV};
-		G4double rindexAl[2] = {0.99, 0.99};
+	G4double energyAlAbs[2] = {1.55*eV, 6.2*eV}; // same range as PhotonEnergyAl
+	G4double absLengthAl[2] = {6.6e-9*m, 6.63e-9*m};
+
+mptAl->AddProperty("ABSLENGTH", energyAlAbs, absLengthAl, 2);
+
+		
+const G4int nEntries_Al = 7;
+
+G4double PhotonEnergyAl[nEntries_Al] = {
+    1.54980 * eV,
+    1.77120 * eV,
+    2.06640 * eV,
+    2.47968 * eV,
+    3.09960 * eV,
+    4.13281 * eV,
+    6.19921 * eV
+};
+
+G4double RefractiveIndexAl[nEntries_Al] = {
+    1.62,
+    1.61,
+    1.60,
+    1.59,
+    1.56,
+    1.52,
+    1.48
+};
+
+		
+		
 		G4double ABSAl[2] = {6.6e-9*m, 6.63e-9*m};
-		mptAl->AddProperty("RINDEX", energyAl, ABSAl, 2);
-		mptAl->AddProperty("ABSLENGTH", energyAl, ABSAl, 2);
+		mptAl->AddProperty("RINDEX", PhotonEnergyAl, RefractiveIndexAl, nEntries_Al);
+		//mptAl->AddProperty("ABSLENGTH", energyAl, ABSAl, 2);
 		AlMat->SetMaterialPropertiesTable(mptAl);
-   
+G4cout << " ### - Define Al Optical surface" << G4endl;
+
+const G4int nEntries_Alr = 2;
+G4double photonEnergy_Alr[nEntries_Alr] = {1.5*eV, 3.5*eV};  // Must be in increasing order
+G4double reflectivity[nEntries_Alr] = {0.995, 0.995};
+
+G4MaterialPropertiesTable* mptAlSurface = new G4MaterialPropertiesTable();
+mptAlSurface->AddProperty("REFLECTIVITY", photonEnergy_Alr, reflectivity, nEntries_Alr);
+mptAlSurface->AddConstProperty("SPECULARLOBECONSTANT", 1.0, true);
+mptAlSurface->AddConstProperty("SPECULARSPIKECONSTANT", 0.0, true);
+mptAlSurface->AddConstProperty("BACKSCATTERCONSTANT", 0.0, true);
+
+G4OpticalSurface* AlSurface = new G4OpticalSurface("AlSurface");
+AlSurface->SetType(dielectric_metal);
+AlSurface->SetFinish(polished);
+AlSurface->SetModel(unified);
+AlSurface->SetMaterialPropertiesTable(mptAlSurface);
+
   // https://refractiveindex.info/?shelf=main&book=Si3N4&page=Kischkat
   // https://refractiveindex.info/?shelf=main&book=Si3N4&page=Luke
 	G4cout << "### - Define Silicon Nitride (Si3N4)" << G4endl;
@@ -88,20 +158,30 @@ G4VPhysicalVolume *MyDetectorConstruction::Construct()
 	//G4double rindexSi3N4[2] = {2.05, 2.05};      // Example refractive index values
 	G4double absLengthSi3N4[2] = {4.08*mm, 4.08*mm}; // Absorption length in mm
 	// Define photon energies in eV
+	
 	const G4int numEntries = 10;
 	G4double photonEnergy[numEntries] = {
-		4.465*eV, 3.79*eV, 3.115*eV, 2.647*eV, 2.18*eV,
-		1.712*eV, 1.245*eV, 0.8294*eV, 0.5178*eV, 0.3619*eV};
-	// Corresponding refractive indices
+		0.3619*eV, 0.5178*eV, 0.8294*eV, 1.245*eV, 1.712*eV,
+		2.18*eV, 2.647*eV, 3.115*eV, 3.79*eV, 4.465*eV
+	};
+
 	G4double refractiveIndex[numEntries] = {
-		1.8721213170359, 1.9110346794217, 1.943231277958, 1.9619062604624, 1.9778699738446,
-		1.9917473810267, 2.0050993473208, 2.0222778887066, 2.0590472271639, 2.1244526847835};
+		2.1244526847835, 2.0590472271639, 2.0222778887066, 2.0050993473208, 1.9917473810267,
+		1.9778699738446, 1.9619062604624, 1.943231277958, 1.9110346794217, 1.8721213170359
+	};
+	
 	// Add properties to the material properties table
 	mptSi3N4->AddProperty("RINDEX", photonEnergy, refractiveIndex, numEntries);
 	mptSi3N4->AddProperty("ABSLENGTH", energySi3N4, absLengthSi3N4, 2);
 	// Assign the properties table to the material
 	Si3N4Mat->SetMaterialPropertiesTable(mptSi3N4);
 	G4cout << "### - Silicon Nitride (Si3N4) defined" << G4endl;
+	
+
+	// Add properties to the material properties table
+	mptSi3N4->AddProperty("RINDEX", photonEnergy, refractiveIndex, numEntries);
+
+
 
     
 	G4cout<< " ### - Define a-Si" <<G4endl;    
@@ -172,7 +252,17 @@ G4VPhysicalVolume *MyDetectorConstruction::Construct()
     // Place the cylinder with the rotation
     G4VPhysicalVolume *physRadiator = new G4PVPlacement(rotation, G4ThreeVector(0., 0., 0. * m), logicRadiator, "physRadiator", logicWorld, false, 0, true);
     G4VPhysicalVolume *physRadiator2 = new G4PVPlacement(rotation, G4ThreeVector(0., 0., 0. * m), logicRadiatorShield2, "physRadiator2", logicWorld, false, 0, true);
+/*
+// Between World and Radiator 1
+new G4LogicalBorderSurface("WorldToRadiatorSurface", physWorld, physRadiator, AlSurface);
 
+// If you want to define also the reverse boundary (Radiator to World), do it too:
+new G4LogicalBorderSurface("RadiatorToWorldSurface", physRadiator, physWorld, AlSurface);
+
+// Similarly for RadiatorShield2 if you want:
+new G4LogicalBorderSurface("WorldToRadiator2Surface", physWorld, physRadiator2, AlSurface);
+new G4LogicalBorderSurface("Radiator2ToWorldSurface", physRadiator2, physWorld, AlSurface);
+*/
 	//////////////////
 	// Copper holder
 	solidCu1 = new G4Box("solidCu1", 6*mm/2, 6*mm/2-1*mm, 2*mm/2);
@@ -189,11 +279,11 @@ G4VPhysicalVolume *MyDetectorConstruction::Construct()
 	//////////////////
 	// Substrate 
 	G4double Sensor_z = -1 *mm;
-	G4double Substrate_z = 0.5 * mm;
+	G4double Substrate_z = 0.3 * mm;
 	G4double Sensor_x = 1 * mm;
 	G4double Sensor_y = 1 * mm;
 	G4Box *solidsubstrate = new G4Box("solidsubstrate", Sensor_x/2, Sensor_y/2, Substrate_z/2);
-	logicsubstrate = new G4LogicalVolume(solidsubstrate, Si3N4Mat, "logicsubstrate");
+	logicsubstrate = new G4LogicalVolume(solidsubstrate, aSiMat, "logicsubstrate");
 	logicsubstrate->SetUserLimits(userLimits);
 	G4VPhysicalVolume *physsubstrate = new G4PVPlacement(
 		0,
@@ -205,7 +295,25 @@ G4VPhysicalVolume *MyDetectorConstruction::Construct()
 		0,
 		true
 	);
-
+	
+		//////////////////
+	// Substrate_SiO2
+	G4double Substrate_z_SiO2 = 0.2 * mm;
+	G4Box *solidsubstrate_SiO2 = new G4Box("solidsubstrate", Sensor_x/2, Sensor_y/2, Substrate_z_SiO2/2);
+	logicsubstrate_SiO2 = new G4LogicalVolume(solidsubstrate_SiO2, SiO2, "logicsubstrate");
+	logicsubstrate_SiO2->SetUserLimits(userLimits);
+	
+	G4VPhysicalVolume *physsubstrate_SiO2 = new G4PVPlacement(
+		0,
+		G4ThreeVector(0., 0., Sensor_z-Substrate_z-Substrate_z_SiO2/2),
+		logicsubstrate_SiO2,
+		"physsubstrate",
+		logicWorld,
+		false,
+		0,
+		true
+	);
+	
 	//////////////////
 	// SiO2 top layer
 	G4double SiO2_z = 40 * nm;
@@ -214,7 +322,7 @@ G4VPhysicalVolume *MyDetectorConstruction::Construct()
 	logic_SiO2toplayer->SetUserLimits(userLimits);
 	G4VPhysicalVolume *phys_SiO2toplayer = new G4PVPlacement(
 		0,
-		G4ThreeVector(0., 0., Sensor_z-Substrate_z-SiO2_z/2),
+		G4ThreeVector(0., 0., Sensor_z-Substrate_z-SiO2_z/2-Substrate_z_SiO2),
 		logic_SiO2toplayer,
 		"phys_SiO2toplayer",
 		logicWorld,

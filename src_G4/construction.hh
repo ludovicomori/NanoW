@@ -37,6 +37,7 @@
 #include "G4UserLimits.hh"
 #include "G4SystemOfUnits.hh"
 
+
 class MyDetectorConstruction : public G4VUserDetectorConstruction
 {
 public:
@@ -52,9 +53,9 @@ public:
     void ConstructAtmosphere();
 
 private:
-    G4Box *solidWorld, *solidRadiator, *solidDetector, *solidScintillator, *solidAir, *solidCu1, *solidCu2, *solidAl1, *solidAl2, *solid_strip, *solid_aSistrip;
-    G4LogicalVolume *logicWorld, *logicRadiator, *logicDetector, *logicScintillator, *logicAir[10], *logicCu1, *logicCu2, *logicAl1, *logicAl2, *logicsubstrate, *logicCompositeDetector, *logicComposite_aSiStrip;
-    G4VPhysicalVolume *physWorld, *physDetector, *physRadiator, *physScintillator, *physAir[10], *physCu1, *physCu2, *physAl1, *physAl2;
+    G4Box *solidWorld, *solidRadiator, *solidDetector, *solidsubstrate_SiO2, *solidScintillator, *solidAir, *solidCu1, *solidCu2, *solidAl1, *solidAl2, *solid_strip, *solid_aSistrip;
+    G4LogicalVolume *logicWorld, *logicRadiator, *logicDetector, *logicScintillator, *logicAir[10], *logicCu1, *logicCu2, *logicAl1, *logicAl2, *logicsubstrate, *logicsubstrate_SiO2, *logicCompositeDetector, *logicComposite_aSiStrip;
+    G4VPhysicalVolume *physWorld, *physDetector, *physRadiator, *physScintillator, *physAir[10], *physCu1, *physCu2, *physAl1, *physAl2, *physsubstrate_SiO2;
 
     G4OpticalSurface *mirrorSurface;
 
