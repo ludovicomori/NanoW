@@ -1,4 +1,5 @@
 #include "action.hh"
+#include "stepping.hh"   // [lmori 2026-06-17] stuck-track safety net
 
 MyActionInitialization:: MyActionInitialization(MyG4Args *MainArgs)
 {
@@ -21,5 +22,7 @@ void MyActionInitialization::Build() const
     // Actions at the begining and end of each event in a runs
     MyEventAction *eventAction = new MyEventAction(runAction,PassArgs);
     SetUserAction(eventAction);
-    
+
+    // [lmori 2026-06-17] safety net: kill stuck/looping tracks (prevents hangs)
+    SetUserAction(new MySteppingAction());
 }

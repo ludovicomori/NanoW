@@ -27,6 +27,10 @@ public:
         G4ThreeVector position;
         G4double time;
         G4String particleType;
+        G4int eventID;          // which event this hit belongs to (lets analysis group hits)
+        G4int parentID;         // 0 = primary (direct deposit); >0 = secondary
+        G4String creatorProcess;// process that made the depositing track ("primary" if none)
+        G4String creationVolume;// logical volume where that track was born (wire vs substrate ...)
     };
 
     // Getter for the output name
@@ -36,8 +40,10 @@ public:
     void AddToEnergyByParticleAndEvent(const G4String& particleType, G4double energyDeposit, G4int eventNumber);
 
     // Function to add a hit record to the vector
-    void AddHitRecord(const G4double energyDeposit, const G4ThreeVector& position, 
-                      const G4double time, const G4String& particleType);
+    void AddHitRecord(const G4double energyDeposit, const G4ThreeVector& position,
+                      const G4double time, const G4String& particleType,
+                      const G4int eventID, const G4int parentID,
+                      const G4String& creatorProcess, const G4String& creationVolume);
 
 	// Function to store a G4ThreeVector position
 	void StorePosition(const G4ThreeVector& position);

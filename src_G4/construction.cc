@@ -1,4 +1,9 @@
 #include "construction.hh"
+#include "G4Region.hh"   // [lmori 2026-06-15] step-2: WireRegion for PAI model
+#include "G4VisAttributes.hh"   // [lmori] colours for headless RayTracer renders
+#include "G4Colour.hh"
+#include "G4ProductionCuts.hh"  // [lmori 2026-06-17] per-region production cut on WireRegion
+#include <cstdlib>       // getenv/atof for NANOW_WIRE_STEP_NM
 
 MyDetectorConstruction::MyDetectorConstruction(MyG4Args *MainArgs)
 {
@@ -370,10 +375,30 @@ new G4LogicalBorderSurface("Radiator2ToWorldSurface", physRadiator2, physWorld, 
 	*/
 	G4int num_strips = 240; // Number of strips
 	G4UserLimits* userLimits1 = new G4UserLimits();
-	userLimits1->SetMaxAllowedStep(0.05 * nm);
+	// wire max step is now RUNTIME-selectable via env NANOW_WIRE_STEP_NM
+	// (value in nm). Unset/empty => no limit (DBL_MAX). e.g. NANOW_WIRE_STEP_NM=0.05 reproduces
+	// the original 0.05nm. Lets us compare with/without a limit with NO rebuild.
+	const char* _ws = std::getenv("NANOW_WIRE_STEP_NM");
+	G4double _wireStep = (_ws && _ws[0]) ? atof(_ws)*nm : DBL_MAX;
+	userLimits1->SetMaxAllowedStep(_wireStep);
+	G4cout << " ### wire max allowed step = " << ((_ws && _ws[0]) ? _ws : "none (DBL_MAX)") << " nm" << G4endl;
 	
 	MySensitiveDetector *sensDet = new MySensitiveDetector("SensitiveDetector",PassArgs);
-	
+
+	G4Region* wireRegion = new G4Region("WireRegion");
+
+	// optional production cut on the wire region, tunable via env
+	// NANOW_WIRE_CUT_UM (microns). Unset => inherit the global 1mm cut (so default ~no delta-rays
+	// in the film). Small values (e.g. 0.001 = 1nm) let delta-rays be produced & escape the 3nm
+	// wire -- but only bites if the cut-table floor is also low enough (see NANOW_CUT_EMIN_EV).
+	const char* wcut = std::getenv("NANOW_WIRE_CUT_UM");
+	if (wcut && wcut[0]) {
+		G4ProductionCuts* pc = new G4ProductionCuts();
+		pc->SetProductionCut(atof(wcut)*um);   // same cut for gamma/e-/e+/proton
+		wireRegion->SetProductionCuts(pc);
+		G4cout << " ### WireRegion production cut = " << wcut << " um" << G4endl;
+	}
+
 	for (G4int i = 0; i < num_strips; i++) {
 		// Position along y for each strip, considering the thickness and the spacing
 		G4double strip_y_pos = -(Sensor_y * 0.9 / 2) + i * (strip_thickness + strip_spacing); 
@@ -388,8 +413,8 @@ new G4LogicalBorderSurface("Radiator2ToWorldSurface", physRadiator2, physWorld, 
 		
 		logicDetector->SetUserLimits(userLimits1);
 		logic_aSiStrip->SetUserLimits(userLimits1);
-		
 		logicDetector->SetSensitiveDetector(sensDet);
+		wireRegion->AddRootLogicalVolume(logicDetector);   // WSi strip -> WireRegion (PAI)
 
 		// Place each strip with translation in the y-axis
 		new G4PVPlacement(

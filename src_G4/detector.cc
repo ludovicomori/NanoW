@@ -1,4 +1,6 @@
 #include "detector.hh"
+#include "G4VProcess.hh"        // creator process of the depositing track
+#include "G4LogicalVolume.hh"   // birth volume of the depositing track
 
 MySensitiveDetector::MySensitiveDetector(G4String name, MyG4Args *MainArgs) : G4VSensitiveDetector(name)
 {
@@ -31,24 +33,20 @@ G4bool MySensitiveDetector::ProcessHits(G4Step *aStep, G4TouchableHistory *ROhis
         G4Track *track = aStep->GetTrack();
         G4ParticleDefinition *particle = track->GetDefinition();
         G4String particleType = particle->GetParticleName();
-        
-        // Store the hit data
-        /*
-        HitData hit;
-        hit.energyDeposit = edep;
-        hit.position = position;
-        hit.time = time;
-        hit.particleType = particleType;
-        */
-        // Add the hit data to the vector of recorded hits
-        //hitRecords.push_back(hit);
-		PassArgs->AddHitRecord(edep, position, time, particleType);
 
-        // Accumulate the energy deposited by each particle type
-        //totalEnergyByParticle[particleType] += edep;
-		// Get the event number
+        // Origin tags: primary vs secondary, what made it, and WHERE it was born.
+        //  parentID==0 -> primary (direct deposit);  >0 -> secondary (delta etc.)
+        //  creationVolume distinguishes a wire-born delta from a substrate-born one (cross-talk).
         G4int eventNumber = G4RunManager::GetRunManager()->GetCurrentEvent()->GetEventID();
-        
+        G4int parentID = track->GetParentID();
+        const G4VProcess* cp = track->GetCreatorProcess();
+        G4String creatorProcess = cp ? cp->GetProcessName() : G4String("primary");
+        const G4LogicalVolume* originLV = track->GetLogicalVolumeAtVertex();
+        G4String creationVolume = originLV ? originLV->GetName() : G4String("unknown");
+
+        PassArgs->AddHitRecord(edep, position, time, particleType,
+                               eventNumber, parentID, creatorProcess, creationVolume);
+
 		PassArgs->AddToEnergyByParticleAndEvent(particleType, edep, eventNumber);
 		PassArgs->AddCurrentEvtEdep(edep);
 		

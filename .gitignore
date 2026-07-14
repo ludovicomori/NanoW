@@ -1,0 +1,16 @@
+# Build artifacts
+*.o
+sim
+Makefile.dep
+build/
+build-container/
+
+# Run outputs (regenerate with ./run.sh)
+Results/*.root
+
+# Generated plots (regenerate from the .root files)
+Results/*.png
+
+# Editor / OS cruft
+*.swp
+.DS_Store

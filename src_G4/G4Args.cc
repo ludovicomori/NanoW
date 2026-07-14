@@ -55,9 +55,12 @@ void MyG4Args::AddToEnergyByParticleAndEvent(const G4String& particleType, G4dou
 }
 
 // Create a new hit record and append it to the hitRecords vector
-void MyG4Args::AddHitRecord(const G4double energyDeposit, const G4ThreeVector& position, 
-                            const G4double time, const G4String& particleType) {
-    HitData newHit = {energyDeposit, position, time, particleType};
+void MyG4Args::AddHitRecord(const G4double energyDeposit, const G4ThreeVector& position,
+                            const G4double time, const G4String& particleType,
+                            const G4int eventID, const G4int parentID,
+                            const G4String& creatorProcess, const G4String& creationVolume) {
+    HitData newHit = {energyDeposit, position, time, particleType,
+                      eventID, parentID, creatorProcess, creationVolume};
     hitRecords.push_back(newHit);
 }
 

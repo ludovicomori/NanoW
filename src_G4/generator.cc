@@ -1,4 +1,5 @@
 #include "generator.hh"
+#include <cstdlib>   // [lmori] getenv/atof for NANOW_PARTICLE / NANOW_MOMENTUM_GEV
 
 MyPrimaryGenerator::MyPrimaryGenerator(MyG4Args* MainArgs)
 {
@@ -20,21 +21,22 @@ void MyPrimaryGenerator::GeneratePrimaries(G4Event *anEvent)
     
     G4ParticleTable *particleTable = G4ParticleTable::GetParticleTable();
 
-    // Define the proton particle
-    G4String particleName = "proton";
+    const char* pEnv = std::getenv("NANOW_PARTICLE");
+    G4String particleName = (pEnv && pEnv[0]) ? G4String(pEnv) : G4String("proton");
     G4ParticleDefinition *particle_p = particleTable->FindParticle(particleName);
-    
-    // Set particle properties for 120 GeV proton
+    if (!particle_p) {
+        G4cerr << "### NANOW_PARTICLE='" << particleName
+               << "' not found in particle table; falling back to proton." << G4endl;
+        particleName = "proton";
+        particle_p = particleTable->FindParticle(particleName);
+    }
+    const char* mEnv = std::getenv("NANOW_MOMENTUM_GEV");
+    G4double mom = (mEnv && mEnv[0]) ? atof(mEnv) * GeV : 120. * GeV;
+
     fParticleGun->SetParticleDefinition(particle_p);
-    fParticleGun->SetParticleMomentum(120. * GeV); // Set momentum to 120 GeV    
-    
-    //G4String particleName = "e-";
-    //G4ParticleDefinition *particle_e = particleTable->FindParticle(particleName);
-    
-    // Set particle properties for 120 GeV proton
-    //fParticleGun->SetParticleDefinition(particle_e);
-    //fParticleGun->SetParticleMomentum(8. * GeV); // Set momentum to 120 GeV    
-    
+    fParticleGun->SetParticleMomentum(mom);
+    G4cout << " ### beam: " << particleName << " @ " << mom / GeV << " GeV/c" << G4endl;
+
 	// Declare pos outside the if-else blocks
 	G4ThreeVector pos;
     fParticleGun->SetParticleMomentumDirection(G4ThreeVector(0, 0, 1)); // Direction -Z

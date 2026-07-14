@@ -20,7 +20,11 @@ MyRunAction :: MyRunAction(MyG4Args *MainArgs)
     man->CreateNtupleDColumn("PositionY");
     man->CreateNtupleDColumn("PositionZ");
     man->CreateNtupleDColumn("Time");
-    man->CreateNtupleSColumn("ParticleType");    
+    man->CreateNtupleSColumn("ParticleType");
+    man->CreateNtupleIColumn("EventID");        // group hits by event
+    man->CreateNtupleIColumn("ParentID");       // 0 = primary/direct, >0 = secondary
+    man->CreateNtupleSColumn("CreatorProcess"); // process that made the track
+    man->CreateNtupleSColumn("CreationVolume"); // where it was born (wire vs substrate ...)
 			man->FinishNtuple(0); // Finish our first tuple or Ntuple number 0
 			
     // Content of output.root (tuples created only once in the constructor)
@@ -102,6 +106,10 @@ void MyRunAction::EndOfRunAction(const G4Run* run)
             man->FillNtupleDColumn(0, 3, hit.position.z());   // Position Z
             man->FillNtupleDColumn(0, 4, hit.time);           // Time
             man->FillNtupleSColumn(0, 5, hit.particleType);   // Particle type
+            man->FillNtupleIColumn(0, 6, hit.eventID);
+            man->FillNtupleIColumn(0, 7, hit.parentID);
+            man->FillNtupleSColumn(0, 8, hit.creatorProcess);
+            man->FillNtupleSColumn(0, 9, hit.creationVolume);
                
             man->AddNtupleRow(0);
 
@@ -116,6 +124,10 @@ void MyRunAction::EndOfRunAction(const G4Run* run)
             man->FillNtupleDColumn(0, 3, hit.position.z());   // Position Z
             man->FillNtupleDColumn(0, 4, hit.time);           // Time
             man->FillNtupleSColumn(0, 5, hit.particleType);   // Particle type
+            man->FillNtupleIColumn(0, 6, hit.eventID);
+            man->FillNtupleIColumn(0, 7, hit.parentID);
+            man->FillNtupleSColumn(0, 8, hit.creatorProcess);
+            man->FillNtupleSColumn(0, 9, hit.creationVolume);
             
                
             man->AddNtupleRow(0);
@@ -140,9 +152,6 @@ void MyRunAction::EndOfRunAction(const G4Run* run)
 		if (totalEnergyMap.size() != gunpositions.size()) {
 			G4cout << "Warning: Mismatch between totalEnergyMap and gunpositions sizes!" << G4endl;
 		}
-		// Initialize iterator for gunpositions
-		auto gunPosIt = gunpositions.begin();
-		
 		// Iterate through the map and fill the N-tuple
 			G4double TotEnEv = 0;
 
@@ -152,14 +161,12 @@ void MyRunAction::EndOfRunAction(const G4Run* run)
 
 			const auto& energyByParticle = eventEntry.second;  // Energy by particle type for this event
 
-			// Check if we have a valid gun position
-			if (gunPosIt == gunpositions.end()) {
-				G4cout << "Warning: Gun positions iterator exceeded size!" << G4endl;
-				break; // Avoid out-of-bounds access
+			if (eventNumber < 0 || (std::size_t)eventNumber >= gunpositions.size()) {
+				G4cerr << "Warning: eventNumber " << eventNumber
+				       << " out of range for gunpositions (size " << gunpositions.size() << ")" << G4endl;
+				continue;
 			}
-
-			// Retrieve the gun position for this event
-			const G4ThreeVector& gunPos = *gunPosIt; // Dereference iterator
+			const G4ThreeVector& gunPos = gunpositions[eventNumber];
 			G4double GunX = gunPos.x();
 			G4double GunY = gunPos.y();
 			G4double GunZ = gunPos.z();
@@ -199,9 +206,6 @@ void MyRunAction::EndOfRunAction(const G4Run* run)
 			man->FillNtupleDColumn(1,4, GunZ / mm);
 			man->AddNtupleRow(1);
 			
-			// Move to the next gun position
-			++gunPosIt;
-			
 		}
 		
 		
@@ -209,10 +213,6 @@ void MyRunAction::EndOfRunAction(const G4Run* run)
         // If MyG4Args is not accessible, print an error message
         G4cout << "Error: MyG4Args instance not found or accessible!" << G4endl;
     }
-
-    // Write out the ROOT file to avoid damaging it
-    man->Write();
-    man->CloseFile();
 
 	G4cout << "Finalizing ROOT file..." << G4endl;
 	man->Write();
